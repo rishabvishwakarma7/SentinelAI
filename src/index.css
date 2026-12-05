@@ -1,0 +1,336 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  --noc-bg: #252525;
+  --noc-bg-secondary: #353535;
+  --noc-panel: #414141;
+  --noc-elevated: #505050;
+  --noc-amber: #F4B65D;
+  --noc-amber-backup: #D6A76B;
+  --noc-power: #E9C27A;
+  --noc-fiber: #D6D0B8;
+  --noc-normal: #65D6A0;
+  --noc-degraded: #F2B84B;
+  --noc-critical: #ED666C;
+  --noc-offline: #777777;
+  --noc-info: #6FB9E8;
+  --soc-bg: #070B12;
+  --soc-surface: rgba(15, 23, 42, 0.65);
+  --soc-surface-soft: rgba(15, 23, 42, 0.55);
+  --soc-surface-2: rgba(30, 41, 59, 0.45);
+  --soc-lime: #BEF264;
+  --soc-violet: #818CF8;
+  --soc-success: #34D399;
+  --soc-warning: #F59E0B;
+  --soc-danger: #F87171;
+  --soc-text: #F1F5F9;
+  --soc-text-muted: #94A3B8;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: #252525;
+    color: #F4F4F4;
+    color-scheme: dark;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+  }
+
+  code, pre, .font-mono {
+    font-family: var(--font-mono);
+  }
+
+  select option {
+    background-color: #0F172A;
+    color: #F1F5F9;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.32) rgba(15, 23, 42, 0.65);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Deep obsidian atmospheric canvas blending emerald green, midnight indigo, dark blue, and subtle network-grid texture */
+.soc-shell-bg {
+  background-color: #070B12;
+  background-image:
+    radial-gradient(ellipse 68% 46% at 14% -4%, rgba(16, 185, 129, 0.12), transparent 62%),
+    radial-gradient(ellipse 56% 44% at 86% 6%, rgba(129, 140, 248, 0.15), transparent 60%),
+    radial-gradient(ellipse 64% 48% at 50% 98%, rgba(30, 58, 138, 0.22), transparent 65%),
+    linear-gradient(to right, rgba(148, 163, 184, 0.032) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.032) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 44px 44px, 44px 44px;
+  background-attachment: fixed;
+}
+
+/* Ambient lighting stage behind primary command center panels */
+@keyframes socAmbientFloat {
+  0%, 100% {
+    opacity: 0.72;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    opacity: 0.96;
+    transform: translate3d(0, -6px, 0) scale(1.02);
+  }
+}
+
+.soc-ambient-stage {
+  position: relative;
+}
+
+.soc-ambient-glow {
+  pointer-events: none;
+  position: absolute;
+  inset: -18px -12px;
+  z-index: 0;
+  border-radius: 28px;
+  background:
+    radial-gradient(circle at 22% 30%, rgba(52, 211, 153, 0.09), transparent 46%),
+    radial-gradient(circle at 76% 24%, rgba(129, 140, 248, 0.11), transparent 48%),
+    radial-gradient(circle at 52% 82%, rgba(30, 64, 175, 0.11), transparent 52%);
+  filter: blur(24px);
+  animation: socAmbientFloat 18s ease-in-out infinite;
+}
+
+/* Core frosted glassmorphism surfaces (rgba(15, 23, 42, 0.55–0.65) + blur 16px–22px) */
+.soc-panel {
+  position: relative;
+  background: linear-gradient(155deg, rgba(15, 23, 42, 0.68) 0%, rgba(15, 23, 42, 0.55) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 14px 36px -12px rgba(0, 0, 0, 0.62);
+  backdrop-filter: blur(18px) saturate(155%);
+  -webkit-backdrop-filter: blur(18px) saturate(155%);
+}
+
+/* Selective thin gradient borders rendered via CSS mask for crisp neon glass edges */
+.soc-panel-lime,
+.soc-panel-violet,
+.soc-panel-danger,
+.soc-panel-success {
+  position: relative;
+  border: 1px solid transparent;
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+}
+
+.soc-panel-lime {
+  background:
+    linear-gradient(155deg, rgba(15, 23, 42, 0.68) 0%, rgba(15, 23, 42, 0.56) 100%) padding-box,
+    linear-gradient(135deg, rgba(190, 242, 100, 0.34), rgba(52, 211, 153, 0.12) 55%, rgba(255, 255, 255, 0.07)) border-box;
+  box-shadow:
+    inset 0 1px 0 rgba(217, 249, 157, 0.12),
+    0 14px 36px -12px rgba(0, 0, 0, 0.62),
+    0 0 26px -16px rgba(190, 242, 100, 0.22);
+}
+
+.soc-panel-violet {
+  background:
+    linear-gradient(155deg, rgba(15, 23, 42, 0.68) 0%, rgba(15, 23, 42, 0.56) 100%) padding-box,
+    linear-gradient(135deg, rgba(129, 140, 248, 0.36), rgba(99, 102, 241, 0.12) 55%, rgba(255, 255, 255, 0.07)) border-box;
+  box-shadow:
+    inset 0 1px 0 rgba(199, 210, 254, 0.11),
+    0 14px 36px -12px rgba(0, 0, 0, 0.62),
+    0 0 26px -16px rgba(129, 140, 248, 0.24);
+}
+
+.soc-panel-danger {
+  background:
+    linear-gradient(155deg, rgba(15, 23, 42, 0.68) 0%, rgba(15, 23, 42, 0.56) 100%) padding-box,
+    linear-gradient(135deg, rgba(248, 113, 113, 0.36), rgba(245, 158, 11, 0.12) 55%, rgba(255, 255, 255, 0.07)) border-box;
+  box-shadow:
+    inset 0 1px 0 rgba(254, 202, 202, 0.10),
+    0 14px 36px -12px rgba(0, 0, 0, 0.62),
+    0 0 26px -16px rgba(248, 113, 113, 0.22);
+}
+
+.soc-panel-success {
+  background:
+    linear-gradient(155deg, rgba(15, 23, 42, 0.68) 0%, rgba(15, 23, 42, 0.56) 100%) padding-box,
+    linear-gradient(135deg, rgba(52, 211, 153, 0.34), rgba(190, 242, 100, 0.10) 55%, rgba(255, 255, 255, 0.07)) border-box;
+  box-shadow:
+    inset 0 1px 0 rgba(167, 243, 208, 0.10),
+    0 14px 36px -12px rgba(0, 0, 0, 0.62),
+    0 0 26px -16px rgba(52, 211, 153, 0.20);
+}
+
+/* Interactive KPI & overview card elevation (compositor-friendly <= 200ms) */
+.soc-card-interactive {
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms ease, filter 180ms ease;
+}
+
+.soc-card-interactive:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 18px 40px -12px rgba(0, 0, 0, 0.72);
+}
+
+/* Secondary frosted containers & inner wells */
+.soc-subpanel {
+  background: rgba(30, 41, 59, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.soc-table-shell {
+  background: rgba(30, 41, 59, 0.36);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 0.75rem;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+/* Sidebar & Floating Header Glass */
+.soc-glass-bar {
+  background: rgba(15, 23, 42, 0.66);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+}
+
+.soc-glass-floating {
+  background: rgba(15, 23, 42, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 12px 30px -10px rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+}
+
+/* Dropdowns & Modal Dialog Glass + Smooth Micro-Transitions */
+@keyframes socPopoverIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes socModalIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.soc-dropdown {
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 20px 44px -10px rgba(0, 0, 0, 0.78);
+  backdrop-filter: blur(22px) saturate(170%);
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+  animation: socPopoverIn 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.soc-modal-panel {
+  background: linear-gradient(155deg, rgba(15, 23, 42, 0.86) 0%, rgba(15, 23, 42, 0.76) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.10),
+    0 24px 56px -12px rgba(0, 0, 0, 0.85);
+  backdrop-filter: blur(22px) saturate(170%);
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+  animation: socModalIn 170ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Unified Frosted Glass Form Input */
+.soc-input {
+  background-color: rgba(30, 41, 59, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  color: #F1F5F9;
+  transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+}
+
+.soc-input::placeholder {
+  color: #94A3B8;
+}
+
+.soc-input:focus {
+  outline: none;
+  background-color: rgba(30, 41, 59, 0.65);
+  border-color: rgba(190, 242, 100, 0.58);
+  box-shadow: 0 0 0 2px rgba(190, 242, 100, 0.14);
+}
+
+/* Primary Lime CTA */
+.soc-btn-lime {
+  background: linear-gradient(135deg, #ECFCCB 0%, #BEF264 100%);
+  color: #070B12;
+  box-shadow: 0 0 20px -5px rgba(190, 242, 100, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  transition: transform 160ms ease, box-shadow 160ms ease, filter 160ms ease;
+}
+
+.soc-btn-lime:hover:not(:disabled) {
+  background: linear-gradient(135deg, #F7FEE7 0%, #D9F99D 100%);
+  box-shadow: 0 0 26px -3px rgba(217, 249, 157, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  transform: translateY(-1px);
+}
+
+/* Network Topology Canvas Grid */
+.soc-grid-bg {
+  background-color: rgba(7, 11, 18, 0.55);
+  background-image:
+    linear-gradient(to right, rgba(148, 163, 184, 0.065) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.065) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+@keyframes packetFlowDash {
+  from {
+    stroke-dashoffset: 36;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.topology-flow-line {
+  stroke-dasharray: 6 6;
+  animation: packetFlowDash 1.9s linear infinite;
+}
+
+.topology-flow-line-fast {
+  stroke-dasharray: 5 4;
+  animation: packetFlowDash 0.95s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .soc-ambient-glow,
+  .topology-flow-line,
+  .topology-flow-line-fast {
+    animation: none !important;
+  }
+}

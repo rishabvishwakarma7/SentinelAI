@@ -1,0 +1,205 @@
+{
+  "entities": {
+    "Organization": {
+      "title": "Organization",
+      "description": "Isolated tenant workspace for SOC alerts, incidents, sensors, and PCAP analyses.",
+      "type": "object",
+      "properties": {
+        "orgId": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "mlServiceUrl": { "type": "string", "maxLength": 256 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orgId", "name", "ownerId", "createdAt", "updatedAt"]
+    },
+    "OrganizationMember": {
+      "title": "OrganizationMember",
+      "description": "RBAC membership entry for an organization.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orgId": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orgOwnerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "role": { "type": "string", "enum": ["admin", "analyst", "viewer"] },
+        "joinedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "orgId", "orgOwnerUid", "displayName", "role", "joinedAt", "updatedAt"]
+    },
+    "SecurityAlert": {
+      "title": "SecurityAlert",
+      "description": "Detected or demo-seeded intrusion detection alert.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orgId": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orgOwnerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "category": { "type": "string", "enum": ["BENIGN", "DoS", "DDoS", "PortScan", "Brute Force", "Web Attacks", "Botnet", "Anomaly"] },
+        "severity": { "type": "string", "enum": ["critical", "high", "medium", "low", "informational"] },
+        "status": { "type": "string", "enum": ["open", "acknowledged", "investigating", "resolved"] },
+        "sourceIp": { "type": "string", "minLength": 3, "maxLength": 64 },
+        "destinationIp": { "type": "string", "minLength": 3, "maxLength": 64 },
+        "destinationPort": { "type": "integer" },
+        "protocol": { "type": "string", "minLength": 2, "maxLength": 16 },
+        "sensorId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "mitreTechniqueId": { "type": "string", "maxLength": 32 },
+        "confidence": { "type": "number" },
+        "detectionMethod": { "type": "string", "maxLength": 80 },
+        "evidenceSummary": { "type": "string", "minLength": 3, "maxLength": 1000 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "orgId", "orgOwnerUid", "createdByUid", "title", "category", "severity", "status", "sourceIp", "destinationIp", "destinationPort", "protocol", "sensorId", "evidenceSummary", "isDemo", "createdAt", "updatedAt"]
+    },
+    "SecurityIncident": {
+      "title": "SecurityIncident",
+      "description": "SOC investigation case linking alerts, evidence, and analyst findings.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orgId": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orgOwnerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "description": { "type": "string", "minLength": 3, "maxLength": 2000 },
+        "severity": { "type": "string", "enum": ["critical", "high", "medium", "low", "informational"] },
+        "status": { "type": "string", "enum": ["open", "triage", "contained", "closed"] },
+        "assigneeUid": { "type": "string", "maxLength": 128 },
+        "linkedAlertIds": { "type": "array", "description": "Bounded list of up to 10 alert IDs." },
+        "mitreTechniques": { "type": "array", "description": "Bounded list of up to 10 MITRE technique IDs." },
+        "notes": { "type": "array", "description": "Bounded list of up to 20 investigation note entries." },
+        "timeline": { "type": "array", "description": "Bounded list of up to 20 incident timeline entries." },
+        "resolutionSummary": { "type": "string", "maxLength": 2000 },
+        "aiSummary": { "type": "string", "maxLength": 4000 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "orgId", "orgOwnerUid", "createdByUid", "title", "description", "severity", "status", "linkedAlertIds", "mitreTechniques", "isDemo", "createdAt", "updatedAt"]
+    },
+    "PcapAnalysisJob": {
+      "title": "PcapAnalysisJob",
+      "description": "Metadata and ML analysis result record for an uploaded PCAP file.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orgId": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orgOwnerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "fileSizeBytes": { "type": "integer" },
+        "sha256": { "type": "string", "minLength": 64, "maxLength": 64 },
+        "status": { "type": "string", "enum": ["validated", "queued", "completed", "ml_disconnected", "failed"] },
+        "mlServiceStatus": { "type": "string", "maxLength": 64 },
+        "findingsSummary": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "orgId", "orgOwnerUid", "createdByUid", "fileName", "fileSizeBytes", "sha256", "status", "mlServiceStatus", "createdAt", "updatedAt"]
+    },
+    "NetworkSensor": {
+      "title": "NetworkSensor",
+      "description": "Registered network probe/sensor configuration within an organization.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orgId": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orgOwnerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "interfaceName": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "location": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "status": { "type": "string", "enum": ["pending", "connected", "disconnected", "degraded"] },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "orgId", "orgOwnerUid", "createdByUid", "name", "interfaceName", "location", "status", "isDemo", "createdAt", "updatedAt"]
+    },
+    "AuditLogEntry": {
+      "title": "AuditLogEntry",
+      "description": "Immutable security audit trail entry for user and system actions.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orgId": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orgOwnerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "action": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "resourceType": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "resourceId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "details": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "orgId", "orgOwnerUid", "actorUid", "action", "resourceType", "resourceId", "details", "createdAt"]
+    },
+    "UserPublicProfile": {
+      "title": "UserPublicProfile",
+      "description": "Non-PII user display profile.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "activeOrgId": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "activeOrgId", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII document for user email and account metadata.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/organizations/{orgId}": {
+      "schema": { "$ref": "#/entities/Organization" },
+      "description": "Organization tenant root document."
+    },
+    "/organizations/{orgId}/members/{userId}": {
+      "schema": { "$ref": "#/entities/OrganizationMember" },
+      "description": "Organization RBAC member records."
+    },
+    "/organizations/{orgId}/alerts/{alertId}": {
+      "schema": { "$ref": "#/entities/SecurityAlert" },
+      "description": "Organization-isolated security alerts."
+    },
+    "/organizations/{orgId}/incidents/{incidentId}": {
+      "schema": { "$ref": "#/entities/SecurityIncident" },
+      "description": "Organization-isolated SOC incidents."
+    },
+    "/organizations/{orgId}/pcapJobs/{jobId}": {
+      "schema": { "$ref": "#/entities/PcapAnalysisJob" },
+      "description": "Organization-isolated PCAP analysis job records."
+    },
+    "/organizations/{orgId}/sensors/{sensorId}": {
+      "schema": { "$ref": "#/entities/NetworkSensor" },
+      "description": "Organization-isolated network sensor configurations."
+    },
+    "/organizations/{orgId}/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLogEntry" },
+      "description": "Append-only organization security audit logs."
+    },
+    "/users/{userId}/public/profile": {
+      "schema": { "$ref": "#/entities/UserPublicProfile" },
+      "description": "Public non-PII user display profile."
+    },
+    "/users/{userId}/private/info": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Strictly private user PII record."
+    }
+  }
+}

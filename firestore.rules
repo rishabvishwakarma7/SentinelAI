@@ -1,0 +1,489 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Hardened Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'rishabvishwakarma007@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function orgExists(orgId) {
+      return exists(/databases/$(database)/documents/organizations/$(orgId));
+    }
+
+    function isOrgOwner(orgId) {
+      return isSignedIn() && orgExists(orgId) &&
+        get(/databases/$(database)/documents/organizations/$(orgId)).data.ownerId == request.auth.uid;
+    }
+
+    function isOrgMember(orgId) {
+      return isSignedIn() && (
+        isOrgOwner(orgId) ||
+        exists(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid))
+      );
+    }
+
+    function orgMemberRole(orgId) {
+      return get(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)).data.role;
+    }
+
+    function canWriteOrgData(orgId) {
+      return isVerifiedUser() && (
+        isAdmin() ||
+        isOrgOwner(orgId) ||
+        (
+          exists(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)) &&
+          orgMemberRole(orgId) in ['admin', 'analyst']
+        )
+      );
+    }
+
+    function canManageOrgMembers(orgId) {
+      return isVerifiedUser() && (
+        isAdmin() ||
+        isOrgOwner(orgId) ||
+        (
+          exists(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)) &&
+          orgMemberRole(orgId) == 'admin'
+        )
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidOrganization(data, orgId) {
+      return data.keys().hasAll(['orgId', 'name', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['orgId', 'name', 'ownerId', 'mlServiceUrl', 'createdAt', 'updatedAt']) &&
+        data.orgId == orgId &&
+        isValidId(data.orgId) &&
+        data.orgId.size() >= 2 && data.orgId.size() <= 64 &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 100 &&
+        data.ownerId is string && isValidId(data.ownerId) &&
+        (!('mlServiceUrl' in data) || (data.mlServiceUrl is string && data.mlServiceUrl.size() <= 256)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMember(data, orgId, userId) {
+      return data.keys().hasAll(['userId', 'orgId', 'orgOwnerUid', 'displayName', 'role', 'joinedAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'orgId', 'orgOwnerUid', 'displayName', 'role', 'joinedAt', 'updatedAt']) &&
+        data.userId == userId &&
+        data.orgId == orgId &&
+        isValidId(data.userId) &&
+        isValidId(data.orgOwnerUid) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        data.role in ['admin', 'analyst', 'viewer'] &&
+        data.joinedAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAlert(data, orgId, alertId) {
+      return data.keys().hasAll([
+        'id', 'orgId', 'orgOwnerUid', 'createdByUid', 'title', 'category',
+        'severity', 'status', 'sourceIp', 'destinationIp', 'destinationPort',
+        'protocol', 'sensorId', 'evidenceSummary', 'isDemo', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'orgId', 'orgOwnerUid', 'createdByUid', 'title', 'category',
+        'severity', 'status', 'sourceIp', 'destinationIp', 'destinationPort',
+        'protocol', 'sensorId', 'mitreTechniqueId', 'confidence', 'detectionMethod',
+        'evidenceSummary', 'isDemo', 'createdAt', 'updatedAt'
+      ]) &&
+      data.id == alertId &&
+      data.orgId == orgId &&
+      isValidId(data.id) &&
+      isValidId(data.orgOwnerUid) &&
+      isValidId(data.createdByUid) &&
+      data.title is string && data.title.size() >= 3 && data.title.size() <= 160 &&
+      data.category in ['BENIGN', 'DoS', 'DDoS', 'PortScan', 'Brute Force', 'Web Attacks', 'Botnet', 'Anomaly'] &&
+      data.severity in ['critical', 'high', 'medium', 'low', 'informational'] &&
+      data.status in ['open', 'acknowledged', 'investigating', 'resolved'] &&
+      data.sourceIp is string && data.sourceIp.size() >= 3 && data.sourceIp.size() <= 64 &&
+      data.destinationIp is string && data.destinationIp.size() >= 3 && data.destinationIp.size() <= 64 &&
+      data.destinationPort is int && data.destinationPort >= 0 && data.destinationPort <= 65535 &&
+      data.protocol is string && data.protocol.size() >= 2 && data.protocol.size() <= 16 &&
+      data.sensorId is string && data.sensorId.size() >= 1 && data.sensorId.size() <= 64 &&
+      (!('mitreTechniqueId' in data) || (data.mitreTechniqueId is string && data.mitreTechniqueId.size() <= 32)) &&
+      (!('confidence' in data) || (data.confidence is number && data.confidence >= 0 && data.confidence <= 100)) &&
+      (!('detectionMethod' in data) || (data.detectionMethod is string && data.detectionMethod.size() <= 80)) &&
+      data.evidenceSummary is string && data.evidenceSummary.size() >= 3 && data.evidenceSummary.size() <= 1000 &&
+      data.isDemo is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidIncident(data, orgId, incidentId) {
+      return data.keys().hasAll([
+        'id', 'orgId', 'orgOwnerUid', 'createdByUid', 'title', 'description',
+        'severity', 'status', 'linkedAlertIds', 'mitreTechniques', 'isDemo',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'orgId', 'orgOwnerUid', 'createdByUid', 'title', 'description',
+        'severity', 'status', 'assigneeUid', 'linkedAlertIds', 'mitreTechniques',
+        'notes', 'timeline', 'resolutionSummary', 'aiSummary', 'isDemo',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.id == incidentId &&
+      data.orgId == orgId &&
+      isValidId(data.id) &&
+      isValidId(data.orgOwnerUid) &&
+      isValidId(data.createdByUid) &&
+      data.title is string && data.title.size() >= 3 && data.title.size() <= 160 &&
+      data.description is string && data.description.size() >= 3 && data.description.size() <= 2000 &&
+      data.severity in ['critical', 'high', 'medium', 'low', 'informational'] &&
+      data.status in ['open', 'triage', 'contained', 'closed'] &&
+      (!('assigneeUid' in data) || (data.assigneeUid is string && data.assigneeUid.size() <= 128)) &&
+      data.linkedAlertIds is list && data.linkedAlertIds.size() <= 10 &&
+      (data.linkedAlertIds.size() == 0 || data.linkedAlertIds[0] is string) &&
+      data.mitreTechniques is list && data.mitreTechniques.size() <= 10 &&
+      (data.mitreTechniques.size() == 0 || data.mitreTechniques[0] is string) &&
+      (!('notes' in data) || (data.notes is list && data.notes.size() <= 20 && (data.notes.size() == 0 || data.notes[0] is string))) &&
+      (!('timeline' in data) || (data.timeline is list && data.timeline.size() <= 20 && (data.timeline.size() == 0 || data.timeline[0] is string))) &&
+      (!('resolutionSummary' in data) || (data.resolutionSummary is string && data.resolutionSummary.size() <= 2000)) &&
+      (!('aiSummary' in data) || (data.aiSummary is string && data.aiSummary.size() <= 4000)) &&
+      data.isDemo is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidPcapJob(data, orgId, jobId) {
+      return data.keys().hasAll([
+        'id', 'orgId', 'orgOwnerUid', 'createdByUid', 'fileName', 'fileSizeBytes',
+        'sha256', 'status', 'mlServiceStatus', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'orgId', 'orgOwnerUid', 'createdByUid', 'fileName', 'fileSizeBytes',
+        'sha256', 'status', 'mlServiceStatus', 'findingsSummary', 'createdAt', 'updatedAt'
+      ]) &&
+      data.id == jobId &&
+      data.orgId == orgId &&
+      isValidId(data.id) &&
+      isValidId(data.orgOwnerUid) &&
+      isValidId(data.createdByUid) &&
+      data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 255 &&
+      data.fileSizeBytes is int && data.fileSizeBytes > 0 && data.fileSizeBytes <= 52428800 &&
+      data.sha256 is string && data.sha256.size() == 64 &&
+      data.status in ['validated', 'queued', 'completed', 'ml_disconnected', 'failed'] &&
+      data.mlServiceStatus is string && data.mlServiceStatus.size() >= 1 && data.mlServiceStatus.size() <= 64 &&
+      (!('findingsSummary' in data) || (data.findingsSummary is string && data.findingsSummary.size() <= 2000)) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidSensor(data, orgId, sensorId) {
+      return data.keys().hasAll([
+        'id', 'orgId', 'orgOwnerUid', 'createdByUid', 'name', 'interfaceName',
+        'location', 'status', 'isDemo', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'orgId', 'orgOwnerUid', 'createdByUid', 'name', 'interfaceName',
+        'location', 'status', 'isDemo', 'createdAt', 'updatedAt'
+      ]) &&
+      data.id == sensorId &&
+      data.orgId == orgId &&
+      isValidId(data.id) &&
+      isValidId(data.orgOwnerUid) &&
+      isValidId(data.createdByUid) &&
+      data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+      data.interfaceName is string && data.interfaceName.size() >= 1 && data.interfaceName.size() <= 32 &&
+      data.location is string && data.location.size() >= 2 && data.location.size() <= 100 &&
+      data.status in ['pending', 'connected', 'disconnected', 'degraded'] &&
+      data.isDemo is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data, orgId, logId) {
+      return data.keys().hasAll([
+        'id', 'orgId', 'orgOwnerUid', 'actorUid', 'action', 'resourceType',
+        'resourceId', 'details', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'orgId', 'orgOwnerUid', 'actorUid', 'action', 'resourceType',
+        'resourceId', 'details', 'createdAt'
+      ]) &&
+      data.id == logId &&
+      data.orgId == orgId &&
+      isValidId(data.id) &&
+      isValidId(data.orgOwnerUid) &&
+      isValidId(data.actorUid) &&
+      data.action is string && data.action.size() >= 2 && data.action.size() <= 100 &&
+      data.resourceType is string && data.resourceType.size() >= 2 && data.resourceType.size() <= 64 &&
+      data.resourceId is string && data.resourceId.size() >= 1 && data.resourceId.size() <= 128 &&
+      data.details is string && data.details.size() <= 500 &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidUserPublic(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'activeOrgId', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'activeOrgId', 'updatedAt']) &&
+        data.uid == userId &&
+        isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        data.activeOrgId is string && isValidId(data.activeOrgId) && data.activeOrgId.size() >= 2 && data.activeOrgId.size() <= 64 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivate(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'createdAt', 'updatedAt']) &&
+        data.uid == userId &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // --- Admins Collection ---
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin() && resource.data.uid is string;
+      allow create, update, delete: if false;
+    }
+
+    // --- Split User PII Isolation ---
+    match /users/{userId}/public/profile {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow create: if isValidId(userId) && isVerifiedUser() && isOwner(userId) &&
+        isValidUserPublic(incoming(), userId) &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isVerifiedUser() && (isOwner(userId) || isAdmin()) &&
+        isValidUserPublic(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'activeOrgId', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /users/{userId}/private/info {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow create: if isValidId(userId) && isVerifiedUser() && isOwner(userId) &&
+        isValidUserPrivate(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isVerifiedUser() && isOwner(userId) &&
+        isValidUserPrivate(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // --- Organization Tenant & Subcollections ---
+    match /organizations/{orgId} {
+      allow get: if isValidId(orgId) && (isOrgMember(orgId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(orgId) && isVerifiedUser() &&
+        isValidOrganization(incoming(), orgId) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(orgId) && isVerifiedUser() &&
+        isValidOrganization(incoming(), orgId) &&
+        (isOrgOwner(orgId) || isAdmin()) &&
+        incoming().orgId == existing().orgId &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'mlServiceUrl', 'updatedAt']);
+      allow delete: if isValidId(orgId) && isAdmin();
+
+      match /members/{userId} {
+        allow get: if isValidId(orgId) && isValidId(userId) && (isOrgMember(orgId) || isAdmin());
+        allow list: if isSignedIn() && (
+          resource.data.orgOwnerUid == request.auth.uid ||
+          resource.data.userId == request.auth.uid ||
+          isAdmin()
+        );
+        allow create: if isValidId(orgId) && isValidId(userId) && isVerifiedUser() &&
+          isValidMember(incoming(), orgId, userId) &&
+          incoming().joinedAt == request.time &&
+          incoming().updatedAt == request.time &&
+          (
+            (isOrgOwner(orgId) && incoming().orgOwnerUid == request.auth.uid) ||
+            (canManageOrgMembers(orgId) && incoming().orgOwnerUid == get(/databases/$(database)/documents/organizations/$(orgId)).data.ownerId)
+          );
+        allow update: if isValidId(orgId) && isValidId(userId) && isVerifiedUser() &&
+          isValidMember(incoming(), orgId, userId) &&
+          canManageOrgMembers(orgId) &&
+          incoming().userId == existing().userId &&
+          incoming().orgId == existing().orgId &&
+          incoming().orgOwnerUid == existing().orgOwnerUid &&
+          incoming().joinedAt == existing().joinedAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'updatedAt']);
+        allow delete: if isValidId(orgId) && isValidId(userId) && canManageOrgMembers(orgId) && userId != existing().orgOwnerUid;
+      }
+
+      match /alerts/{alertId} {
+        allow get: if isValidId(orgId) && isValidId(alertId) && (isOrgMember(orgId) || isAdmin());
+        allow list: if isSignedIn() && (
+          resource.data.orgOwnerUid == request.auth.uid ||
+          resource.data.createdByUid == request.auth.uid ||
+          isAdmin()
+        );
+        allow create: if isValidId(orgId) && isValidId(alertId) && isVerifiedUser() &&
+          isValidAlert(incoming(), orgId, alertId) &&
+          canWriteOrgData(orgId) &&
+          incoming().createdByUid == request.auth.uid &&
+          incoming().orgOwnerUid == get(/databases/$(database)/documents/organizations/$(orgId)).data.ownerId &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(orgId) && isValidId(alertId) && isVerifiedUser() &&
+          isValidAlert(incoming(), orgId, alertId) &&
+          incoming().id == existing().id &&
+          incoming().orgId == existing().orgId &&
+          incoming().orgOwnerUid == existing().orgOwnerUid &&
+          incoming().createdByUid == existing().createdByUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (existing().status != 'resolved' || isAdmin()) &&
+          (
+            isAdmin() ||
+            (canWriteOrgData(orgId) && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'mitreTechniqueId', 'evidenceSummary', 'updatedAt']))
+          );
+        allow delete: if isValidId(orgId) && isValidId(alertId) && isAdmin();
+      }
+
+      match /incidents/{incidentId} {
+        allow get: if isValidId(orgId) && isValidId(incidentId) && (isOrgMember(orgId) || isAdmin());
+        allow list: if isSignedIn() && (
+          resource.data.orgOwnerUid == request.auth.uid ||
+          resource.data.createdByUid == request.auth.uid ||
+          isAdmin()
+        );
+        allow create: if isValidId(orgId) && isValidId(incidentId) && isVerifiedUser() &&
+          isValidIncident(incoming(), orgId, incidentId) &&
+          canWriteOrgData(orgId) &&
+          incoming().createdByUid == request.auth.uid &&
+          incoming().orgOwnerUid == get(/databases/$(database)/documents/organizations/$(orgId)).data.ownerId &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(orgId) && isValidId(incidentId) && isVerifiedUser() &&
+          isValidIncident(incoming(), orgId, incidentId) &&
+          incoming().id == existing().id &&
+          incoming().orgId == existing().orgId &&
+          incoming().orgOwnerUid == existing().orgOwnerUid &&
+          incoming().createdByUid == existing().createdByUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (existing().status != 'closed' || isAdmin()) &&
+          (
+            isAdmin() ||
+            (canWriteOrgData(orgId) && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'severity', 'status', 'assigneeUid', 'linkedAlertIds', 'mitreTechniques', 'notes', 'timeline', 'resolutionSummary', 'aiSummary', 'updatedAt']))
+          );
+        allow delete: if isValidId(orgId) && isValidId(incidentId) && isAdmin();
+      }
+
+      match /pcapJobs/{jobId} {
+        allow get: if isValidId(orgId) && isValidId(jobId) && (isOrgMember(orgId) || isAdmin());
+        allow list: if isSignedIn() && (
+          resource.data.orgOwnerUid == request.auth.uid ||
+          resource.data.createdByUid == request.auth.uid ||
+          isAdmin()
+        );
+        allow create: if isValidId(orgId) && isValidId(jobId) && isVerifiedUser() &&
+          isValidPcapJob(incoming(), orgId, jobId) &&
+          canWriteOrgData(orgId) &&
+          incoming().createdByUid == request.auth.uid &&
+          incoming().orgOwnerUid == get(/databases/$(database)/documents/organizations/$(orgId)).data.ownerId &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(orgId) && isValidId(jobId) && isVerifiedUser() &&
+          isValidPcapJob(incoming(), orgId, jobId) &&
+          incoming().id == existing().id &&
+          incoming().orgId == existing().orgId &&
+          incoming().orgOwnerUid == existing().orgOwnerUid &&
+          incoming().createdByUid == existing().createdByUid &&
+          incoming().sha256 == existing().sha256 &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (existing().status != 'completed' || isAdmin()) &&
+          (
+            isAdmin() ||
+            (canWriteOrgData(orgId) && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'mlServiceStatus', 'findingsSummary', 'updatedAt']))
+          );
+        allow delete: if isValidId(orgId) && isValidId(jobId) && isAdmin();
+      }
+
+      match /sensors/{sensorId} {
+        allow get: if isValidId(orgId) && isValidId(sensorId) && (isOrgMember(orgId) || isAdmin());
+        allow list: if isSignedIn() && (
+          resource.data.orgOwnerUid == request.auth.uid ||
+          resource.data.createdByUid == request.auth.uid ||
+          isAdmin()
+        );
+        allow create: if isValidId(orgId) && isValidId(sensorId) && isVerifiedUser() &&
+          isValidSensor(incoming(), orgId, sensorId) &&
+          canWriteOrgData(orgId) &&
+          incoming().createdByUid == request.auth.uid &&
+          incoming().orgOwnerUid == get(/databases/$(database)/documents/organizations/$(orgId)).data.ownerId &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(orgId) && isValidId(sensorId) && isVerifiedUser() &&
+          isValidSensor(incoming(), orgId, sensorId) &&
+          incoming().id == existing().id &&
+          incoming().orgId == existing().orgId &&
+          incoming().orgOwnerUid == existing().orgOwnerUid &&
+          incoming().createdByUid == existing().createdByUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            isAdmin() ||
+            (canWriteOrgData(orgId) && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'interfaceName', 'location', 'status', 'updatedAt']))
+          );
+        allow delete: if isValidId(orgId) && isValidId(sensorId) && canManageOrgMembers(orgId);
+      }
+
+      match /auditLogs/{logId} {
+        allow get: if isValidId(orgId) && isValidId(logId) && (isOrgMember(orgId) || isAdmin());
+        allow list: if isSignedIn() && (
+          resource.data.orgOwnerUid == request.auth.uid ||
+          resource.data.actorUid == request.auth.uid ||
+          isAdmin()
+        );
+        allow create: if isValidId(orgId) && isValidId(logId) && isVerifiedUser() &&
+          isValidAuditLog(incoming(), orgId, logId) &&
+          isOrgMember(orgId) &&
+          incoming().actorUid == request.auth.uid &&
+          incoming().orgOwnerUid == get(/databases/$(database)/documents/organizations/$(orgId)).data.ownerId &&
+          incoming().createdAt == request.time;
+        allow update, delete: if false;
+      }
+    }
+  }
+}

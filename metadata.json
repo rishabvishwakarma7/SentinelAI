@@ -1,0 +1,8 @@
+{
+  "name": "SentinelAI",
+  "description": "AI-powered Network Intrusion Detection and Security Operations Platform with PCAP forensics, ML threat classification contract, and Gemini security investigation assistant.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
